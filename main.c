@@ -1,0 +1,146 @@
+#include "raylib.h"
+#include "stdio.h"
+#include <math.h>
+#include <stdbool.h>
+
+int main(void) {
+	const int window_width = 640;
+	const int window_height = 360;
+   
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+
+    InitWindow(window_width, window_height, "Logic Game");
+
+    HideCursor();
+
+    Camera2D camera = {0};
+    camera.zoom = 1.0f;
+
+    int mouse_mode = 0; // 0-Mouse Wheel, 1-Mouse Move
+    float mouse_wheel;
+
+    int grid_cell_size = 32;
+    Vector2 grid_cell = {0, 0};
+
+    int debug_state = 1; // 0-Hide debug, 1-Show debug
+
+    SetTargetFPS(60);
+
+    while (!WindowShouldClose()) {
+        Vector2 mouse_world = GetScreenToWorld2D(GetMousePosition(), camera);
+
+        if (IsKeyPressed(KEY_F3) && !debug_state) debug_state = 1;
+        else if (IsKeyPressed(KEY_F3) && debug_state) debug_state = 0;
+
+
+        if (IsKeyPressed(KEY_ONE)) mouse_mode = 0;
+        else if (IsKeyPressed(KEY_TWO)) mouse_mode = 1;
+
+        // Keyboard movment
+        if (IsKeyDown(KEY_W) || (IsKeyDown(KEY_UP)))
+            camera.target.y -= (1.0 / camera.zoom) * 2;
+        if (IsKeyDown(KEY_A) || (IsKeyDown(KEY_LEFT)))
+            camera.target.x -= (1.0 / camera.zoom) * 2;
+        if (IsKeyDown(KEY_S) || (IsKeyDown(KEY_DOWN))) 
+            camera.target.y += (1.0 / camera.zoom) * 2;
+        if (IsKeyDown(KEY_D) || (IsKeyDown(KEY_RIGHT))) 
+            camera.target.x += (1.0 / camera.zoom) * 2;
+
+        // Mouse Panning
+        if (IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
+            Vector2 delta = GetMouseDelta();
+            delta.x /= camera.zoom;
+            delta.y /= camera.zoom;
+
+            camera.target.x -= delta.x;
+            camera.target.y -= delta.y;
+        }
+
+        // Mouse Zooming
+        mouse_wheel = GetMouseWheelMove();
+        if (mouse_wheel != 0) {
+            Vector2 mouse = GetMousePosition();
+
+            camera.offset = mouse;
+            camera.target = mouse_world;
+            camera.zoom += mouse_wheel * 0.1f;
+
+            if (camera.zoom < 0.2f) camera.zoom = 0.2f;
+            else if (camera.zoom > 4.0f) camera.zoom = 4.0f;
+        }
+
+        
+        BeginDrawing();
+
+        ClearBackground(LIGHTGRAY);
+
+        BeginMode2D(camera);
+
+        // Grid
+        Vector2 world_top_left = GetScreenToWorld2D(
+            (Vector2){0, 0}, camera
+        );
+        Vector2 world_bottom_right = GetScreenToWorld2D(
+            (Vector2){GetScreenWidth(), GetScreenHeight()}, camera
+        );
+
+        grid_cell = (Vector2){
+             floorf(mouse_world.x / grid_cell_size),
+             floorf(mouse_world.y / grid_cell_size)
+        };
+
+
+        int grid_start_x = floorf(world_top_left.x / grid_cell_size) * grid_cell_size;
+        int grid_end_x = floorf(world_bottom_right.x / grid_cell_size) * grid_cell_size;
+        int grid_start_y = floorf(world_top_left.y / grid_cell_size) * grid_cell_size;
+        int grid_end_y = floorf(world_bottom_right.y / grid_cell_size) * grid_cell_size;
+        
+        for (int x = grid_start_x; x <= grid_end_x; x += grid_cell_size)
+            DrawLine(x, world_top_left.y, x, world_bottom_right.y, GRAY);
+        for (int y = grid_start_y; y <= grid_end_y; y += grid_cell_size)
+            DrawLine(world_top_left.x, y, world_bottom_right.x, y, GRAY);
+        
+        DrawText("HELLO,", 128, 128, 32, PINK);
+        DrawText("Welcome to Logic-Game", 128, 160, 32, BLUE);
+        
+        // hovered grid cell
+        DrawRectangle(
+            grid_cell.x * grid_cell_size,
+            grid_cell.y * grid_cell_size,
+            grid_cell_size,
+            grid_cell_size,
+            Fade(YELLOW, 0.3f)
+        );
+
+        EndMode2D();
+
+        if (debug_state) {
+            DrawText("Debug (F3)", 0, 0, 8, BLACK);
+            DrawText(TextFormat("FPS: %d", GetFPS()), 0, 16, 8, BLACK);
+            DrawText("\
+| CONTROLS |\n\
+WASD, ARROW Keys: Move\n\
+Mouse Middle: Pan\n\
+Mouse Wheel: Zoom\n\
+ESC: Exit Game",
+                0, 32, 8, BLACK
+            );
+
+            // cell index
+            DrawText(
+                TextFormat("(%d, %d)", (int)grid_cell.x, (int)grid_cell.y),
+                GetMousePosition().x,
+                GetMousePosition().y,
+                8,
+                BLACK
+            );
+        }
+
+        // Custom Mouse Cursor
+        DrawCircle(GetMousePosition().x, GetMousePosition().y, 2, RED);
+        
+        EndDrawing();
+    }
+
+    CloseWindow();
+}
