@@ -4,9 +4,18 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
+typedef enum {
+    CONDUCTOR = 1,
+    GATE = 2,
+    SUPPLY = 3,
+    IN = 4,
+    OUT = 5
+} BlockType;
+
 typedef struct{
     Vector2 position;
     Vector2 size;
+    BlockType type;
     Color color;
 } Block;
 
@@ -20,7 +29,7 @@ void drawBlock(Block block, int cell_size) {
     );
 }
 
-void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D camera) {
+void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D camera, Color color) {
     Vector2 world_top_left = GetScreenToWorld2D(
         (Vector2){0, 0}, camera
     );
@@ -34,12 +43,12 @@ void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D ca
     int grid_end_y = floorf(world_bottom_right.y / cell_size) * cell_size;
     
     for (int x = grid_start_x; x <= grid_end_x; x += cell_size)
-        DrawLine(x, world_top_left.y, x, world_bottom_right.y, GRAY);
+        DrawLine(x, world_top_left.y, x, world_bottom_right.y, color);
     for (int y = grid_start_y; y <= grid_end_y; y += cell_size)
-        DrawLine(world_top_left.x, y, world_bottom_right.x, y, GRAY);
+        DrawLine(world_top_left.x, y, world_bottom_right.x, y, color);
 }
 
-void drawDebug(Vector2 grid_cell) {
+void drawDebug(Vector2 grid_cell, int block_type) {
     DrawText("Debug (F3)", 0, 0, 8, BLACK);
     DrawText(TextFormat("FPS: %d", GetFPS()), 0, 16, 8, BLACK);
     DrawText(\
@@ -47,11 +56,16 @@ void drawDebug(Vector2 grid_cell) {
         "WASD, ARROW Keys: Move\n"\
         "Mouse Middle: Pan\n"\
         "Mouse Wheel: Zoom\n"\
+        "Mouse Left: Place\n"\
+        "Mouse Right: Remove\n"\
+        "1-5: Select block type\n"\
+        "1: CONDUCTOR\n2: GATE\n3: SUPPLY\n4: IN\n5: OUT\n"\
+        "0: Deselect block type\n\n"\
         "ESC: Exit Game",
         0, 32, 8, BLACK
     );
 
-    // cell index
+    // cell index, follow mouse
     DrawText(
         TextFormat("(%d, %d)", (int)grid_cell.x, (int)grid_cell.y),
         GetMousePosition().x,
@@ -59,6 +73,23 @@ void drawDebug(Vector2 grid_cell) {
         8,
         BLACK
     );
+    switch (block_type) {
+        case CONDUCTOR:
+            DrawText("Conductor", GetMousePosition().x, GetMousePosition().y+8, 8, BLACK);
+            break;
+        case GATE:
+            DrawText("Gate", GetMousePosition().x, GetMousePosition().y+8, 8, BLACK);
+            break;
+        case SUPPLY:
+            DrawText("Supply", GetMousePosition().x, GetMousePosition().y+8, 8, BLACK);
+            break;
+        case IN:
+            DrawText("IN", GetMousePosition().x, GetMousePosition().y+8, 8, BLACK);
+            break;
+        case OUT:
+            DrawText("OUT", GetMousePosition().x, GetMousePosition().y+8, 8, BLACK);
+            break;
+    }
 }
 
 int main(void) {
@@ -69,8 +100,10 @@ int main(void) {
 
     InitWindow(window_width, window_height, "Logic Game");
 
+    Font MAIN_FONT = LoadFont("DigitalDisco.ttf");
+
     HideCursor();
-    SetTargetFPS(60);
+    //SetTargetFPS(60);
 
     Camera2D camera = {0};
     camera.zoom = 1.0f;
@@ -85,6 +118,7 @@ int main(void) {
     int max_blocks = 8;
     Block *blocks = malloc(max_blocks * sizeof(Block));
     int block_count = 0;
+    BlockType current_type = 0;
 
     while (!WindowShouldClose()) {
         
@@ -130,14 +164,22 @@ int main(void) {
             if (camera.zoom < 0.2f) camera.zoom = 0.2f;
             else if (camera.zoom > 4.0f) camera.zoom = 4.0f;
         }
+        if (IsKeyPressed(KEY_ZERO)) current_type = 0;
+        if (IsKeyPressed(KEY_ONE)) current_type = 1;
+        if (IsKeyPressed(KEY_TWO)) current_type = 2;
+        if (IsKeyPressed(KEY_THREE)) current_type = 3;
+        if (IsKeyPressed(KEY_FOUR))  current_type = 4;
+        if (IsKeyPressed(KEY_FIVE)) current_type = 5;
+
 
         // Placing blocks
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && current_type != 0) {
             bool placed = false;
 
             Block block = {
                 .position = grid_cell,
                 .size = {1, 1},
+                .color = 
                 {
                     GetRandomValue(0, 255),
                     GetRandomValue(0, 255),
@@ -145,6 +187,24 @@ int main(void) {
                     200
                 }
             };
+
+            switch (current_type) {
+                case CONDUCTOR:
+                    block.color = BROWN;
+                    break;
+                case GATE:
+                    block.color = LIME;
+                    break;
+                case SUPPLY:
+                    block.color = GOLD;
+                    break;
+                case IN:
+                    block.color = BLUE;
+                    break;
+                case OUT:
+                    block.color = RED;
+                    break;
+            }
 
             // replace block
             for (int i = 0; i < block_count; i++) {
@@ -166,7 +226,6 @@ int main(void) {
                 }
                 blocks[block_count] = block;
                 block_count++;
-
             }
         }
 
@@ -183,14 +242,14 @@ int main(void) {
 
         BeginDrawing();
 
-        ClearBackground(LIGHTGRAY);
+        ClearBackground(RAYWHITE);
 
         BeginMode2D(camera);
 
-        drawGrid(grid_cell_size, grid_cell, mouse_world, camera);
+        drawGrid(grid_cell_size, grid_cell, mouse_world, camera, LIGHTGRAY);
 
-        DrawText("HELLO,", 128, 128, 32, PINK);
-        DrawText("Welcome to Logic-Game", 128, 160, 32, BLUE);
+        DrawTextEx(MAIN_FONT, "HELLO,", (Vector2){128, 128}, 64, 2, PINK);
+        DrawTextEx(MAIN_FONT, "Welcome to Logic-Game", (Vector2){128, 192}, 32, 2, BLUE);
 
         for (int i = 0; i < block_count; i++) {
             drawBlock(blocks[i], grid_cell_size);
@@ -202,20 +261,22 @@ int main(void) {
             grid_cell.y * grid_cell_size,
             grid_cell_size,
             grid_cell_size,
-            YELLOW
+            ORANGE
         );
 
         EndMode2D();
 
         if (debug_state) {
-            drawDebug(grid_cell);
+            drawDebug(grid_cell, current_type);
         }
 
         // Custom Mouse Cursor
-        DrawCircle(GetMousePosition().x, GetMousePosition().y, 2, RED);
+        DrawCircle(GetMousePosition().x, GetMousePosition().y, 2, MAROON);
         
         EndDrawing();
     }
+
+    free(blocks);
 
     CloseWindow();
 }
