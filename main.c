@@ -3,6 +3,47 @@
 #include <math.h>
 #include <stdbool.h>
 
+void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D camera) {
+    Vector2 world_top_left = GetScreenToWorld2D(
+        (Vector2){0, 0}, camera
+    );
+    Vector2 world_bottom_right = GetScreenToWorld2D(
+        (Vector2){GetScreenWidth(), GetScreenHeight()}, camera
+    );
+
+    int grid_start_x = floorf(world_top_left.x / cell_size) * cell_size;
+    int grid_end_x = floorf(world_bottom_right.x / cell_size) * cell_size;
+    int grid_start_y = floorf(world_top_left.y / cell_size) * cell_size;
+    int grid_end_y = floorf(world_bottom_right.y / cell_size) * cell_size;
+    
+    for (int x = grid_start_x; x <= grid_end_x; x += cell_size)
+        DrawLine(x, world_top_left.y, x, world_bottom_right.y, GRAY);
+    for (int y = grid_start_y; y <= grid_end_y; y += cell_size)
+        DrawLine(world_top_left.x, y, world_bottom_right.x, y, GRAY);
+}
+
+void drawDebug(Vector2 grid_cell) {
+    DrawText("Debug (F3)", 0, 0, 8, BLACK);
+    DrawText(TextFormat("FPS: %d", GetFPS()), 0, 16, 8, BLACK);
+    DrawText(\
+        "| CONTROLS |\n"\
+        "WASD, ARROW Keys: Move\n"\
+        "Mouse Middle: Pan\n"\
+        "Mouse Wheel: Zoom\n"\
+        "ESC: Exit Game",
+        0, 32, 8, BLACK
+    );
+
+    // cell index
+    DrawText(
+        TextFormat("(%d, %d)", (int)grid_cell.x, (int)grid_cell.y),
+        GetMousePosition().x,
+        GetMousePosition().y,
+        8,
+        BLACK
+    );
+}
+
 int main(void) {
 	const int window_width = 640;
 	const int window_height = 360;
@@ -12,19 +53,18 @@ int main(void) {
     InitWindow(window_width, window_height, "Logic Game");
 
     HideCursor();
+    SetTargetFPS(60);
 
     Camera2D camera = {0};
     camera.zoom = 1.0f;
 
     int mouse_mode = 0; // 0-Mouse Wheel, 1-Mouse Move
-    float mouse_wheel;
+    float mouse_wheel = 0.0f;
 
     int grid_cell_size = 32;
-    Vector2 grid_cell = {0, 0};
+    Vector2 grid_cell = {0};
 
     int debug_state = 1; // 0-Hide debug, 1-Show debug
-
-    SetTargetFPS(60);
 
     while (!WindowShouldClose()) {
         Vector2 mouse_world = GetScreenToWorld2D(GetMousePosition(), camera);
@@ -69,7 +109,11 @@ int main(void) {
             else if (camera.zoom > 4.0f) camera.zoom = 4.0f;
         }
 
-        
+        Vector2 grid_cell = (Vector2){
+            floorf(mouse_world.x / grid_cell_size),
+            floorf(mouse_world.y / grid_cell_size)
+        };
+
         BeginDrawing();
 
         ClearBackground(LIGHTGRAY);
@@ -77,29 +121,7 @@ int main(void) {
         BeginMode2D(camera);
 
         // Grid
-        Vector2 world_top_left = GetScreenToWorld2D(
-            (Vector2){0, 0}, camera
-        );
-        Vector2 world_bottom_right = GetScreenToWorld2D(
-            (Vector2){GetScreenWidth(), GetScreenHeight()}, camera
-        );
-
-        grid_cell = (Vector2){
-             floorf(mouse_world.x / grid_cell_size),
-             floorf(mouse_world.y / grid_cell_size)
-        };
-
-
-        int grid_start_x = floorf(world_top_left.x / grid_cell_size) * grid_cell_size;
-        int grid_end_x = floorf(world_bottom_right.x / grid_cell_size) * grid_cell_size;
-        int grid_start_y = floorf(world_top_left.y / grid_cell_size) * grid_cell_size;
-        int grid_end_y = floorf(world_bottom_right.y / grid_cell_size) * grid_cell_size;
-        
-        for (int x = grid_start_x; x <= grid_end_x; x += grid_cell_size)
-            DrawLine(x, world_top_left.y, x, world_bottom_right.y, GRAY);
-        for (int y = grid_start_y; y <= grid_end_y; y += grid_cell_size)
-            DrawLine(world_top_left.x, y, world_bottom_right.x, y, GRAY);
-        
+        drawGrid(grid_cell_size, mouse_world, camera);        
         DrawText("HELLO,", 128, 128, 32, PINK);
         DrawText("Welcome to Logic-Game", 128, 160, 32, BLUE);
         
@@ -115,25 +137,7 @@ int main(void) {
         EndMode2D();
 
         if (debug_state) {
-            DrawText("Debug (F3)", 0, 0, 8, BLACK);
-            DrawText(TextFormat("FPS: %d", GetFPS()), 0, 16, 8, BLACK);
-            DrawText("\
-| CONTROLS |\n\
-WASD, ARROW Keys: Move\n\
-Mouse Middle: Pan\n\
-Mouse Wheel: Zoom\n\
-ESC: Exit Game",
-                0, 32, 8, BLACK
-            );
-
-            // cell index
-            DrawText(
-                TextFormat("(%d, %d)", (int)grid_cell.x, (int)grid_cell.y),
-                GetMousePosition().x,
-                GetMousePosition().y,
-                8,
-                BLACK
-            );
+            drawDebug(grid_cell);
         }
 
         // Custom Mouse Cursor
