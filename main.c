@@ -2,6 +2,23 @@
 #include "stdio.h"
 #include <math.h>
 #include <stdbool.h>
+#include <stdlib.h>
+
+typedef struct{
+    Vector2 position;
+    Vector2 size;
+    Color color;
+} Block;
+
+void drawBlock(Block block, int cell_size) {
+    DrawRectangle(
+            block.position.x * cell_size,
+            block.position.y * cell_size,
+            block.size.x * cell_size,
+            block.size.y * cell_size,
+            block.color
+    );
+}
 
 void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D camera) {
     Vector2 world_top_left = GetScreenToWorld2D(
@@ -58,23 +75,28 @@ int main(void) {
     Camera2D camera = {0};
     camera.zoom = 1.0f;
 
-    int mouse_mode = 0; // 0-Mouse Wheel, 1-Mouse Move
     float mouse_wheel = 0.0f;
 
     int grid_cell_size = 32;
     Vector2 grid_cell = {0};
 
     int debug_state = 1; // 0-Hide debug, 1-Show debug
+    
+    int max_blocks = 8;
+    Block *blocks = malloc(max_blocks * sizeof(Block));
+    int block_count = 0;
 
     while (!WindowShouldClose()) {
+        
         Vector2 mouse_world = GetScreenToWorld2D(GetMousePosition(), camera);
-
+        
+        Vector2 grid_cell = (Vector2){
+            floorf(mouse_world.x / grid_cell_size),
+            floorf(mouse_world.y / grid_cell_size)
+        };
+        
         if (IsKeyPressed(KEY_F3) && !debug_state) debug_state = 1;
         else if (IsKeyPressed(KEY_F3) && debug_state) debug_state = 0;
-
-
-        if (IsKeyPressed(KEY_ONE)) mouse_mode = 0;
-        else if (IsKeyPressed(KEY_TWO)) mouse_mode = 1;
 
         // Keyboard movment
         if (IsKeyDown(KEY_W) || (IsKeyDown(KEY_UP)))
@@ -109,10 +131,45 @@ int main(void) {
             else if (camera.zoom > 4.0f) camera.zoom = 4.0f;
         }
 
-        Vector2 grid_cell = (Vector2){
-            floorf(mouse_world.x / grid_cell_size),
-            floorf(mouse_world.y / grid_cell_size)
-        };
+        // Placing blocks
+        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+            bool placed = false;
+
+            Block block = {
+                .position = grid_cell,
+                .size = {1, 1},
+                {
+                    GetRandomValue(0, 255),
+                    GetRandomValue(0, 255),
+                    GetRandomValue(0, 255),
+                    200
+                }
+            };
+
+            // replace block
+            for (int i = 0; i < block_count; i++) {
+                if (blocks[i].position.x == grid_cell.x && blocks[i].position.y == grid_cell.y) {
+                    blocks[i] = block;
+                    placed = true;
+                    break;
+                }
+            }
+
+            // Place new block
+            if (!placed) {
+                if (block_count+1 > max_blocks) {
+                    Block *new_blocks = realloc(blocks, (max_blocks + 8) * sizeof(Block));
+                    if (new_blocks != NULL) {
+                        blocks = new_blocks;
+                        max_blocks += 8;
+                    }
+                }
+                blocks[block_count] = block;
+                block_count++;
+
+            }
+
+        }
 
         BeginDrawing();
 
@@ -120,18 +177,22 @@ int main(void) {
 
         BeginMode2D(camera);
 
-        // Grid
-        drawGrid(grid_cell_size, mouse_world, camera);        
+        drawGrid(grid_cell_size, grid_cell, mouse_world, camera);
+
         DrawText("HELLO,", 128, 128, 32, PINK);
         DrawText("Welcome to Logic-Game", 128, 160, 32, BLUE);
-        
+
+        for (int i = 0; i < block_count; i++) {
+            drawBlock(blocks[i], grid_cell_size);
+        }
+
         // hovered grid cell
-        DrawRectangle(
+        DrawRectangleLines(
             grid_cell.x * grid_cell_size,
             grid_cell.y * grid_cell_size,
             grid_cell_size,
             grid_cell_size,
-            Fade(YELLOW, 0.3f)
+            YELLOW
         );
 
         EndMode2D();
