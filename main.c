@@ -132,7 +132,7 @@ int main(void) {
         }
 
         // Placing blocks
-        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             bool placed = false;
 
             Block block = {
@@ -168,7 +168,17 @@ int main(void) {
                 block_count++;
 
             }
+        }
 
+        // Remove a block
+        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+            for (int i = 0; i < block_count; i++) {
+                if (blocks[i].position.x == grid_cell.x && blocks[i].position.y == grid_cell.y) {
+                    blocks[i] = blocks[block_count - 1];
+                    block_count--;
+                    break;
+                }
+            }
         }
 
         BeginDrawing();
