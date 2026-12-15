@@ -1,1 +1,1 @@
-gcc -lraylib -lm main.c && ./a.out
+gcc -lraylib -lm main.c block.c && ./a.out

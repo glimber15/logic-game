@@ -2,32 +2,9 @@
 #include "stdio.h"
 #include <math.h>
 #include <stdbool.h>
-#include <stdlib.h>
 
-typedef enum {
-    CONDUCTOR = 1,
-    GATE = 2,
-    SUPPLY = 3,
-    IN = 4,
-    OUT = 5
-} BlockType;
+#include "block.h"
 
-typedef struct{
-    Vector2 position;
-    Vector2 size;
-    BlockType type;
-    Color color;
-} Block;
-
-void drawBlock(Block block, int cell_size) {
-    DrawRectangle(
-            block.position.x * cell_size,
-            block.position.y * cell_size,
-            block.size.x * cell_size,
-            block.size.y * cell_size,
-            block.color
-    );
-}
 
 void drawGrid(int cell_size, Vector2 grid_cell, Vector2 mouse_world, Camera2D camera, Color color) {
     Vector2 world_top_left = GetScreenToWorld2D(
@@ -103,7 +80,9 @@ int main(void) {
     Font MAIN_FONT = LoadFont("DigitalDisco.ttf");
 
     HideCursor();
-    //SetTargetFPS(60);
+    SetTargetFPS(60);
+
+    initBlocks();
 
     Camera2D camera = {0};
     camera.zoom = 1.0f;
@@ -115,9 +94,6 @@ int main(void) {
 
     int debug_state = 1; // 0-Hide debug, 1-Show debug
     
-    int max_blocks = 8;
-    Block *blocks = malloc(max_blocks * sizeof(Block));
-    int block_count = 0;
     BlockType current_type = 0;
 
     while (!WindowShouldClose()) {
@@ -172,74 +148,10 @@ int main(void) {
         if (IsKeyPressed(KEY_FIVE)) current_type = 5;
 
 
-        // Placing blocks
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && current_type != 0) {
-            bool placed = false;
+        placeBlock(grid_cell, current_type);
 
-            Block block = {
-                .position = grid_cell,
-                .size = {1, 1},
-                .color = 
-                {
-                    GetRandomValue(0, 255),
-                    GetRandomValue(0, 255),
-                    GetRandomValue(0, 255),
-                    200
-                }
-            };
-
-            switch (current_type) {
-                case CONDUCTOR:
-                    block.color = BROWN;
-                    break;
-                case GATE:
-                    block.color = LIME;
-                    break;
-                case SUPPLY:
-                    block.color = GOLD;
-                    break;
-                case IN:
-                    block.color = BLUE;
-                    break;
-                case OUT:
-                    block.color = RED;
-                    break;
-            }
-
-            // replace block
-            for (int i = 0; i < block_count; i++) {
-                if (blocks[i].position.x == grid_cell.x && blocks[i].position.y == grid_cell.y) {
-                    blocks[i] = block;
-                    placed = true;
-                    break;
-                }
-            }
-
-            // Place new block
-            if (!placed) {
-                if (block_count+1 > max_blocks) {
-                    Block *new_blocks = realloc(blocks, (max_blocks + 8) * sizeof(Block));
-                    if (new_blocks != NULL) {
-                        blocks = new_blocks;
-                        max_blocks += 8;
-                    }
-                }
-                blocks[block_count] = block;
-                block_count++;
-            }
-        }
-
-        // Remove a block
-        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
-            for (int i = 0; i < block_count; i++) {
-                if (blocks[i].position.x == grid_cell.x && blocks[i].position.y == grid_cell.y) {
-                    blocks[i] = blocks[block_count - 1];
-                    block_count--;
-                    break;
-                }
-            }
-        }
-
+        removeBlock(grid_cell);
+        
         BeginDrawing();
 
         ClearBackground(RAYWHITE);
@@ -251,8 +163,8 @@ int main(void) {
         DrawTextEx(MAIN_FONT, "HELLO,", (Vector2){128, 128}, 64, 2, PINK);
         DrawTextEx(MAIN_FONT, "Welcome to Logic-Game", (Vector2){128, 192}, 32, 2, BLUE);
 
-        for (int i = 0; i < block_count; i++) {
-            drawBlock(blocks[i], grid_cell_size);
+        for (int i = 0; i < getBlockCount(); i++) {
+            drawBlock(getBlocks()[i], grid_cell_size);
         }
 
         // hovered grid cell
@@ -276,7 +188,7 @@ int main(void) {
         EndDrawing();
     }
 
-    free(blocks);
+    freeBlocks();
 
     CloseWindow();
 }
